@@ -47,10 +47,10 @@ jobs:
           username: ec2-user
           key:      ${{ secrets.EC2_SSH_KEY }}
           script: |
-            docker pull surresshz/notes-api:latest
-            docker stop notes-app || true
-            docker rm   notes-app || true
-            docker run -d \
+            sudo docker pull surresshz/notes-api:latest
+            sudo docker stop notes-app || true
+            sudo docker rm   notes-app || true
+            sudo docker run -d \
               --name notes-app \
               --restart unless-stopped \
               -p 3000:3000 \
