@@ -196,6 +196,7 @@ resource "aws_cloudwatch_dashboard" "infra" {
         type = "metric"
         properties = {
           title   = "EC2 CPU"
+          region  = "ap-south-1"
           metrics = [["AWS/EC2", "CPUUtilization", "InstanceId", aws_instance.app.id]]
           stat    = "Average"
           period  = 300
@@ -205,6 +206,7 @@ resource "aws_cloudwatch_dashboard" "infra" {
         type = "metric"
         properties = {
           title   = "RDS CPU"
+          region  = "ap-south-1"
           metrics = [["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_db_instance.postgres.id]]
           stat    = "Average"
           period  = 300
@@ -222,6 +224,7 @@ resource "aws_cloudwatch_dashboard" "app" {
         type = "metric"
         properties = {
           title   = "RDS Connections"
+          region  = "ap-south-1"
           metrics = [["AWS/RDS", "DatabaseConnections", "DBInstanceIdentifier", aws_db_instance.postgres.id]]
           stat    = "Average"
           period  = 60
@@ -231,6 +234,7 @@ resource "aws_cloudwatch_dashboard" "app" {
         type = "metric"
         properties = {
           title   = "EC2 Network In"
+          region  = "ap-south-1"
           metrics = [["AWS/EC2", "NetworkIn", "InstanceId", aws_instance.app.id]]
           stat    = "Average"
           period  = 60
