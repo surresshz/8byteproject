@@ -3,9 +3,10 @@ terraform {
     aws = { source = "hashicorp/aws", version = "~> 5.0" }
   }
   backend "s3" {
-    bucket = "8byte-tf-state"
-    key    = "notes/terraform.tfstate"
-    region = "ap-south-1"
+    bucket  = "8byte-tf-state-659791935744"
+    key     = "notes/terraform.tfstate"
+    region  = "ap-south-1"
+    profile = "personal"
   }
 }
 
@@ -144,7 +145,7 @@ resource "aws_db_instance" "postgres" {
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [aws_security_group.rds.id]
   skip_final_snapshot    = true
-  backup_retention_period = 7
+  backup_retention_period = 0
 }
 
 # ── EC2 ───────────────────────────────────────────────────────────────────────
