@@ -1,0 +1,88 @@
+name: CI / CD Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - name: Notify Slack on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.26.0
+        with:
+          payload: '{"text":"❌ Tests failed — ${{ github.repository }}"}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+  build-and-push:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - uses: docker/build-push-action@v5
+        with:
+          context: ./app
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
+
+  deploy-staging:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: appleboy/ssh-action@v1.0.0
+        with:
+          host:     ${{ secrets.STAGING_HOST }}
+          username: ec2-user
+          key:      ${{ secrets.STAGING_SSH_KEY }}
+          script: |
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
+            docker stop notes-app || true
+            docker rm   notes-app || true
+            docker run -d --name notes-app --restart unless-stopped \
+              -p 3000:3000 \
+              -e DB_HOST=${{ secrets.DB_HOST }} \
+              -e DB_NAME=notesdb \
+              -e DB_USER=notesadmin \
+              -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
+              ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment: production   # pauses here — requires manual approval in GitHub
+    steps:
+      - uses: appleboy/ssh-action@v1.0.0
+        with:
+          host:     ${{ secrets.PROD_HOST }}
+          username: ec2-user
+          key:      ${{ secrets.PROD_SSH_KEY }}
+          script: |
+            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
+            docker stop notes-app || true
+            docker rm   notes-app || true
+            docker run -d --name notes-app --restart unless-stopped \
+              -p 3000:3000 \
+              -e DB_HOST=${{ secrets.PROD_DB_HOST }} \
+              -e DB_NAME=notesdb \
+              -e DB_USER=notesadmin \
+              -e DB_PASSWORD=${{ secrets.PROD_DB_PASSWORD }} \
+              ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
