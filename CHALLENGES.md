@@ -1,15 +1,29 @@
-# Challenges and Resolutions
+# Challenges
 
-**Challenge 1 — Terraform state bootstrap**
-Terraform needs an S3 bucket to store its state, but you cannot use Terraform to create that bucket (nothing to store the state in yet). Resolution: create the bucket once manually with the AWS CLI before running `terraform init`. This is the standard approach.
+## 1. App crashed on startup because Postgres wasn't ready yet
 
-**Challenge 2 — Tests without a database**
-Unit tests should not need a running PostgreSQL to pass in CI. Resolution: mock the `pg` Pool at the top of the test file with `jest.mock('pg')`. Every test controls what queries return. No database needed, tests run in seconds.
+When I ran `docker compose up` the first time, the app started before Postgres finished initialising and threw a connection refused error. Fixed it by adding a healthcheck on the postgres service and setting `condition: service_healthy` on the app's depends_on. Also wrapped the DB calls in try/catch so a failed query returns a 500 instead of crashing the process.
 
-**Challenge 3 — EC2 user_data runs before the Docker image is pushed**
-On first `terraform apply` the EC2 boots and tries to pull the image, which does not exist yet. Resolution: push the image to Docker Hub first, then apply Terraform — or SSH in and run the container manually after pushing. Documented the correct order in the README.
+## 2. Terraform state bootstrap
 
-**What I would add with more time**
-- HTTPS on the ALB via ACM (needs a registered domain)
-- CloudWatch alarm notifications via SNS email
-- EC2 Auto Scaling based on CPU
+Terraform needs an S3 bucket to store its state file, but you can't use Terraform to create that bucket since there's nowhere to store the state yet. Created the bucket manually with the AWS CLI once, then pointed the backend config at it.
+
+## 3. RDS rejected the password
+
+The first password I tried had an `@` symbol which RDS doesn't allow. Changed to alphanumeric only.
+
+## 4. Free tier doesn't support automated backups on RDS
+
+Got a FreeTierRestrictionError when I set backup_retention_period to 7. Set it to 0 to disable automated backups — fine for a demo setup.
+
+## 5. Docker image architecture mismatch
+
+Built the image on my Mac (ARM) and EC2 runs on AMD64. The container failed to start with "no matching manifest for linux/amd64". Rebuilt using `docker buildx` with `--platform linux/amd64` to target EC2's architecture.
+
+## 6. RDS requires SSL
+
+Got `no pg_hba.conf entry` error when the app tried to connect to RDS. AWS RDS requires SSL by default. Added `ssl: { rejectUnauthorized: false }` to the pg Pool config.
+
+## 7. GitHub Actions deploy job had no sudo
+
+The SSH deploy script ran docker commands without sudo and got permission denied on the Docker socket. Added sudo to all docker commands in the pipeline.

@@ -15,8 +15,6 @@ provider "aws" {
   profile = "personal"
 }
 
-# ── VPC ──────────────────────────────────────────────────────────────────────
-
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_hostnames = true
@@ -27,7 +25,6 @@ resource "aws_internet_gateway" "main" {
   vpc_id = aws_vpc.main.id
 }
 
-# Public subnets — EC2 lives here
 resource "aws_subnet" "public_a" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = "10.0.1.0/24"
@@ -44,7 +41,6 @@ resource "aws_subnet" "public_b" {
   tags = { Name = "public-b" }
 }
 
-# Private subnets — RDS lives here (AWS requires 2 AZs for RDS)
 resource "aws_subnet" "private_a" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = "10.0.3.0/24"
@@ -77,9 +73,6 @@ resource "aws_route_table_association" "b" {
   route_table_id = aws_route_table.public.id
 }
 
-# ── Security Groups ───────────────────────────────────────────────────────────
-
-# EC2 — open port 3000 to internet, port 22 for SSH
 resource "aws_security_group" "app" {
   name   = "notes-app-sg"
   vpc_id = aws_vpc.main.id
@@ -106,7 +99,6 @@ resource "aws_security_group" "app" {
   }
 }
 
-# RDS — only EC2 can connect on port 5432
 resource "aws_security_group" "rds" {
   name   = "notes-rds-sg"
   vpc_id = aws_vpc.main.id
@@ -125,8 +117,6 @@ resource "aws_security_group" "rds" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 }
-
-# ── RDS PostgreSQL ────────────────────────────────────────────────────────────
 
 resource "aws_db_subnet_group" "main" {
   name       = "notes-db-subnets"
@@ -147,8 +137,6 @@ resource "aws_db_instance" "postgres" {
   skip_final_snapshot    = true
   backup_retention_period = 0
 }
-
-# ── EC2 ───────────────────────────────────────────────────────────────────────
 
 data "aws_ami" "amazon_linux" {
   most_recent = true
@@ -185,8 +173,6 @@ resource "aws_instance" "app" {
 
   tags = { Name = "notes-app" }
 }
-
-# ── CloudWatch Dashboards ─────────────────────────────────────────────────────
 
 resource "aws_cloudwatch_dashboard" "infra" {
   dashboard_name = "notes-infrastructure"

@@ -1,19 +1,22 @@
-# Notes API — 8Byte DevOps Assignment
+# Notes API
 
-Simple Notes REST API (Node.js + PostgreSQL) deployed on AWS using Terraform, Docker, and GitHub Actions.
+A simple REST API built with Node.js and PostgreSQL. I used this as the base app for the DevOps assignment — the focus is on the infrastructure and pipeline, not the app itself.
 
----
+## What it does
 
-## Project structure
+Basic CRUD for notes. Four endpoints:
+- `GET /health` — health check
+- `GET /notes` — list all notes
+- `POST /notes` — create a note
+- `DELETE /notes/:id` — delete a note
 
-```
-app/            Node.js API — server.js is the entire application
-terraform/      AWS infrastructure — VPC, EC2, RDS, CloudWatch
-.github/        CI/CD pipeline
-docker-compose  Run everything locally
-```
+## Stack
 
----
+- Node.js + Express
+- PostgreSQL (local via Docker, AWS RDS in production)
+- Docker
+- Terraform (AWS)
+- GitHub Actions
 
 ## Run locally
 
@@ -25,120 +28,60 @@ docker compose up
 curl http://localhost:3000/health
 curl -X POST http://localhost:3000/notes \
   -H "Content-Type: application/json" \
-  -d '{"title":"hello","body":"world"}'
+  -d '{"title":"test","body":"hello"}'
 curl http://localhost:3000/notes
-curl -X DELETE http://localhost:3000/notes/1
 ```
 
-## Run tests
+## Tests
 
 ```bash
-cd app && npm install && npm test
+cd app
+npm install
+npm test
 ```
 
----
+## Infrastructure
 
-## Deploy to AWS
-
-### What gets created
-
-```
-VPC (10.0.0.0/16)
-├── Public subnet  → EC2 t3.micro (runs the app in Docker)
-└── Private subnet → RDS PostgreSQL db.t3.micro
-```
-
-No load balancer — app is accessed directly via EC2 public IP on port 3000.
-
-### Step 1 — Create a key pair in AWS
-
-Go to AWS Console → EC2 → Key Pairs → Create key pair
-- Name it `notes-key`
-- Download the `.pem` file
-
-### Step 2 — Create the S3 bucket for Terraform state (once only)
-
-```bash
-aws s3api create-bucket \
-  --bucket 8byte-tf-state \
-  --region ap-south-1 \
-  --create-bucket-configuration LocationConstraint=ap-south-1
-```
-
-### Step 3 — Deploy
+Provisioned on AWS using Terraform:
+- VPC with public and private subnets across 2 AZs
+- EC2 t3.micro running the app in Docker
+- RDS PostgreSQL db.t3.micro in private subnet
+- Security groups — RDS only accepts connections from EC2
+- CloudWatch dashboards for EC2 and RDS metrics
 
 ```bash
 cd terraform
 terraform init
-terraform apply -var="db_password=YourPassword123"
+terraform apply -var='db_password=yourpassword'
 ```
 
-After apply:
-```
-app_url      = "http://<EC2-IP>:3000"
-ec2_public_ip = "<EC2-IP>"
-```
-
-### Step 4 — Push Docker image to Docker Hub
+State is stored in S3. Create the bucket first:
 
 ```bash
-docker build -t surresshz/notes-api:latest ./app
-docker push surresshz/notes-api:latest
+aws s3api create-bucket \
+  --bucket your-bucket-name \
+  --region ap-south-1 \
+  --create-bucket-configuration LocationConstraint=ap-south-1
 ```
 
-Then SSH into EC2 and check the container is running:
-```bash
-ssh -i notes-key.pem ec2-user@<EC2-IP>
-docker ps
-```
+## CI/CD
 
-### Tear down (to avoid any charges)
+GitHub Actions pipeline in `.github/workflows/pipeline.yml`:
 
-```bash
-terraform destroy -var="db_password=YourPassword123"
-```
+1. Runs tests on every push
+2. Builds Docker image and pushes to Docker Hub
+3. SSHs into EC2 and restarts container with latest image
 
----
+Secrets needed in GitHub:
+- `DOCKERHUB_USERNAME`
+- `DOCKERHUB_TOKEN`
+- `EC2_HOST`
+- `EC2_SSH_KEY`
+- `DB_HOST`
+- `DB_PASSWORD`
 
-## CI/CD pipeline
+## Notes
 
-| Trigger | What happens |
-|---|---|
-| Pull request | Tests run |
-| Merge to main | Build → push to Docker Hub → deploy to staging |
-| After staging | Manual approval required → deploy to production |
-
-### GitHub secrets required
-
-| Secret | Value |
-|---|---|
-| `DOCKERHUB_USERNAME` | Your Docker Hub username |
-| `DOCKERHUB_TOKEN` | Docker Hub access token |
-| `STAGING_HOST` | EC2 public IP |
-| `STAGING_SSH_KEY` | Contents of your `.pem` file |
-| `DB_HOST` | RDS endpoint from `terraform output` |
-| `DB_PASSWORD` | Same password used in terraform apply |
-
-### Manual approval for production
-Settings → Environments → `production` → add yourself as required reviewer.
-
----
-
-## Architecture decisions
-
-- **EC2 over ECS/EKS** — free tier eligible, simple to demo, Docker `--restart unless-stopped` handles auto recovery
-- **No load balancer** — single service API, direct EC2 access is sufficient
-- **RDS in private subnet** — not reachable from internet, only EC2 security group can connect on port 5432
-- **Docker Hub** — free image registry, no additional AWS cost
-
-## Security
-
-- RDS has no public access — private subnet only
-- Port 5432 only open to EC2 security group
-- DB password passed as sensitive Terraform variable — never in code
-
-## Monitoring
-
-Two CloudWatch dashboards created by Terraform (AWS Console → CloudWatch → Dashboards):
-- **notes-infrastructure** — EC2 CPU, RDS CPU
-- **notes-application** — RDS connections, EC2 network traffic
+- RDS requires SSL — added `rejectUnauthorized: false` in the pool config
+- Used `require.main === module` check so the server doesn't start during tests
+- EC2 user_data pulls the Docker image on first boot — image must be pushed before terraform apply

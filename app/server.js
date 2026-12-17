@@ -4,6 +4,7 @@ const { Pool } = require('pg')
 const app = express()
 app.use(express.json())
 
+// postgres connection
 const db = new Pool({
   host:     process.env.DB_HOST     || 'localhost',
   database: process.env.DB_NAME     || 'notesdb',
