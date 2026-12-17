@@ -19,13 +19,6 @@ jobs:
         working-directory: app
       - run: npm test
         working-directory: app
-      - name: Notify Slack on failure
-        if: failure()
-        uses: slackapi/slack-github-action@v1.26.0
-        with:
-          payload: '{"text":"❌ Tests failed — ${{ github.repository }}"}'
-        env:
-          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
   build-and-push:
     needs: test
@@ -40,21 +33,21 @@ jobs:
       - uses: docker/build-push-action@v5
         with:
           context: ./app
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
 
-  deploy-staging:
+  deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
-    environment: staging
     steps:
       - uses: appleboy/ssh-action@v1.0.0
         with:
-          host:     ${{ secrets.STAGING_HOST }}
+          host:     ${{ secrets.EC2_HOST }}
           username: ec2-user
-          key:      ${{ secrets.STAGING_SSH_KEY }}
+          key:      ${{ secrets.EC2_SSH_KEY }}
           script: |
-            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
+            docker pull surresshz/notes-api:latest
             docker stop notes-app || true
             docker rm   notes-app || true
             docker run -d \
@@ -65,28 +58,4 @@ jobs:
               -e DB_NAME=notesdb \
               -e DB_USER=notesadmin \
               -e DB_PASSWORD=${{ secrets.DB_PASSWORD }} \
-              ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
-
-  deploy-production:
-    needs: deploy-staging
-    runs-on: ubuntu-latest
-    environment: production
-    steps:
-      - uses: appleboy/ssh-action@v1.0.0
-        with:
-          host:     ${{ secrets.PROD_HOST }}
-          username: ec2-user
-          key:      ${{ secrets.PROD_SSH_KEY }}
-          script: |
-            docker pull ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
-            docker stop notes-app || true
-            docker rm   notes-app || true
-            docker run -d \
-              --name notes-app \
-              --restart unless-stopped \
-              -p 3000:3000 \
-              -e DB_HOST=${{ secrets.PROD_DB_HOST }} \
-              -e DB_NAME=notesdb \
-              -e DB_USER=notesadmin \
-              -e DB_PASSWORD=${{ secrets.PROD_DB_PASSWORD }} \
-              ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
+              surresshz/notes-api:latest
