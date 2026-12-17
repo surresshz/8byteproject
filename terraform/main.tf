@@ -164,7 +164,7 @@ resource "aws_instance" "app" {
   instance_type          = "t3.micro"
   subnet_id              = aws_subnet.public_a.id
   vpc_security_group_ids = [aws_security_group.app.id]
-  key_name               = "notes-key"
+  key_name               = "note-key"
 
   user_data = <<-EOF
     #!/bin/bash
