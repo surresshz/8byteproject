@@ -57,7 +57,9 @@ jobs:
             docker pull ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
             docker stop notes-app || true
             docker rm   notes-app || true
-            docker run -d --name notes-app --restart unless-stopped \
+            docker run -d \
+              --name notes-app \
+              --restart unless-stopped \
               -p 3000:3000 \
               -e DB_HOST=${{ secrets.DB_HOST }} \
               -e DB_NAME=notesdb \
@@ -68,7 +70,7 @@ jobs:
   deploy-production:
     needs: deploy-staging
     runs-on: ubuntu-latest
-    environment: production   # pauses here — requires manual approval in GitHub
+    environment: production
     steps:
       - uses: appleboy/ssh-action@v1.0.0
         with:
@@ -79,7 +81,9 @@ jobs:
             docker pull ${{ secrets.DOCKERHUB_USERNAME }}/notes-api:latest
             docker stop notes-app || true
             docker rm   notes-app || true
-            docker run -d --name notes-app --restart unless-stopped \
+            docker run -d \
+              --name notes-app \
+              --restart unless-stopped \
               -p 3000:3000 \
               -e DB_HOST=${{ secrets.PROD_DB_HOST }} \
               -e DB_NAME=notesdb \
